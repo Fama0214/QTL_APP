@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Produit;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Http;
 
 class ProduitController extends Controller
 {
@@ -97,8 +97,8 @@ class ProduitController extends Controller
     }
 
     /**
-     * Stocke la photo envoyée (le cas échéant) dans storage/app/public/produits
-     * et renvoie son URL publique, ou null si aucune photo n'a été envoyée.
+     * Envoie la photo (le cas échéant) vers Cloudinary et renvoie son URL
+     * complète (https), ou null si aucune photo n'a été envoyée.
      */
     private function storePhotoIfPresent(Request $request): ?string
     {
@@ -106,7 +106,22 @@ class ProduitController extends Controller
             return null;
         }
 
-        $path = $request->file('photo')->store('produits', 'public');
-        return Storage::disk('public')->url($path);
+        $file = $request->file('photo');
+
+        $response = Http::timeout(30)
+            ->attach('file', fopen($file->getRealPath(), 'r'), $file->getClientOriginalName())
+            ->post(
+                'https://api.cloudinary.com/v1_1/' . env('CLOUDINARY_CLOUD_NAME') . '/image/upload',
+                [
+                    'upload_preset' => env('CLOUDINARY_UPLOAD_PRESET'),
+                    'folder' => 'qtl/produits',
+                ]
+            );
+
+        if ($response->failed()) {
+            abort(502, "Échec de l'envoi de la photo.");
+        }
+
+        return $response->json('secure_url');
     }
 }
