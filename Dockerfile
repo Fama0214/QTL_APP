@@ -19,4 +19,4 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction \
  && chown -R www-data:www-data storage bootstrap/cache
 
 EXPOSE 10000
-CMD ["sh", "-c", "php artisan migrate --force && php artisan storage:link; apache2-foreground"]
+CMD ["sh", "-c", "php artisan config:clear; php artisan migrate --force; php artisan storage:link; chown -R www-data:www-data storage bootstrap/cache; apache2-foreground"]
